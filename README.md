@@ -92,6 +92,72 @@ WHERE distinct_users < 100;
 Result: **9,586** movies. This confirms that movies below the popularity
 threshold were kept during aggregation.
 
+### Additional MySQL checks
+
+```sql
+SELECT COUNT(*) AS movie_rows,
+       COUNT(DISTINCT movieId) AS distinct_movies
+FROM movies;
+```
+
+Result: **9,742 rows** and **9,742 distinct movie IDs**.
+
+```sql
+SELECT COUNT(*) AS movies_without_ratings
+FROM movies AS m
+LEFT JOIN ratings_aggregated AS r ON m.movieId = r.movieId
+WHERE r.movieId IS NULL;
+```
+
+Result: **18 movies** without ratings. This matches the difference between
+9,742 movie rows and 9,724 joined rows.
+
+```sql
+SELECT COUNT(*) AS popular_movies
+FROM movies AS m
+JOIN ratings_aggregated AS r ON m.movieId = r.movieId
+WHERE r.distinct_users >= 100
+  AND r.average_rating >= 4.0;
+```
+
+Result: **48 movies**, matching the MongoDB document count.
+
+```sql
+SELECT m.movieId, m.title, r.average_rating,
+       r.total_ratings, r.distinct_users
+FROM movies AS m
+JOIN ratings_aggregated AS r ON m.movieId = r.movieId
+WHERE r.distinct_users >= 100
+  AND r.average_rating >= 4.0
+ORDER BY r.average_rating DESC, m.movieId
+LIMIT 10;
+```
+
+| movieId | title | average_rating | total_ratings | distinct_users |
+|---:|---|---:|---:|---:|
+| 318 | Shawshank Redemption, The (1994) | 4.429022082018927 | 317 | 317 |
+| 858 | Godfather, The (1972) | 4.2890625 | 192 | 192 |
+| 2959 | Fight Club (1999) | 4.272935779816514 | 218 | 218 |
+| 1221 | Godfather: Part II, The (1974) | 4.25968992248062 | 129 | 129 |
+| 48516 | Departed, The (2006) | 4.252336448598131 | 107 | 107 |
+| 1213 | Goodfellas (1990) | 4.25 | 126 | 126 |
+| 912 | Casablanca (1942) | 4.24 | 100 | 100 |
+| 58559 | Dark Knight, The (2008) | 4.238255033557047 | 149 | 149 |
+| 50 | Usual Suspects, The (1995) | 4.237745098039215 | 204 | 204 |
+| 1197 | Princess Bride, The (1987) | 4.232394366197183 | 142 | 142 |
+
+```sql
+SELECT movieId, title
+FROM movies
+WHERE title LIKE '%,%'
+LIMIT 5;
+```
+
+This returned movie IDs **11, 29, 40, 50 and 54**, showing examples of titles
+containing commas. The terminal displayed a replacement character in the
+accented title for ID 29; that display alone does not establish whether the
+stored data is incorrect.
+
 ### Popularity filter and export
 
 The filter is applied in pandas after joining the MySQL tables:
@@ -130,6 +196,56 @@ Task 4 completed.
 
 `python -m json.tool popular_movies.json` also confirmed that the export was
 valid JSON.
+
+### MongoDB checks
+
+These queries were run against the `movielens` database in `mongosh`:
+
+```javascript
+db.popular_movies.countDocuments({})
+// 48
+
+db.popular_movies.distinct("movieId").length
+// 48
+
+db.popular_movies.countDocuments({
+  $or: [
+    { distinct_users: { $lt: 100 } },
+    { average_rating: { $lt: 4.0 } }
+  ]
+})
+// 0
+```
+
+The collection has 48 documents, 48 distinct movie IDs, and no document below
+either threshold.
+
+```javascript
+db.popular_movies.findOne({}, { _id: 0 })
+```
+
+One observed document was:
+
+```javascript
+{
+  movieId: 50,
+  title: "Usual Suspects, The (1995)",
+  genres: "Crime|Mystery|Thriller",
+  average_rating: 4.237745098039215,
+  total_ratings: 204,
+  distinct_users: 204
+}
+```
+
+```javascript
+db.popular_movies.find(
+  {},
+  { _id: 0, movieId: 1, title: 1, average_rating: 1, distinct_users: 1 }
+).sort({ average_rating: -1, movieId: 1 }).limit(10)
+```
+
+The returned movie IDs, titles, averages and distinct-user counts matched the
+top 10 shown in the MySQL table above.
 
 ### Inclusive boundary check
 
