@@ -145,4 +145,76 @@ The test applied the same filter to four fictional movies:
 The observed output contained **A and D**, confirming that both thresholds
 are inclusive.
 
+## Setup
+
+Run the following commands in Bash from the project directory.
+
+1. Activate a Python environment and install the dependencies:
+
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install pandas sqlalchemy pymysql pymongo
+   ```
+
+2. Start MySQL and MongoDB. The MySQL account must be able to create the
+   `movielens` database and replace its exercise tables. The MongoDB account
+   needs permission to create, rename and replace collections in `movielens`.
+   Set the connection settings in this terminal:
+
+   ```bash
+   export MYSQL_HOST=127.0.0.1
+   export MYSQL_PORT=3306
+   export MYSQL_DATABASE=movielens
+   read -r -p "MySQL username: " MYSQL_USERNAME
+   read -r -s -p "MySQL password: " MYSQL_PASSWORD; echo
+   export MYSQL_USERNAME MYSQL_PASSWORD
+
+   export MONGODB_HOST=127.0.0.1
+   export MONGODB_PORT=27017
+   export MONGODB_DATABASE=movielens
+   export MONGODB_COLLECTION=popular_movies
+   export MONGODB_AUTH_SOURCE=admin
+   read -r -p "MongoDB username: " MONGODB_USERNAME
+   read -r -s -p "MongoDB password: " MONGODB_PASSWORD; echo
+   export MONGODB_USERNAME MONGODB_PASSWORD
+   ```
+
+   Use your actual hosts, ports and MongoDB authentication database; `admin`
+   is an example for a MongoDB root account. These variables apply to the
+   current terminal and are inherited by the pipeline's subprocesses. Do not
+   save passwords in the repository or paste them into commands.
+
+3. Place `movies.csv` and `ratings.csv` in the `dataset/` directory, or use
+   your own paths in the commands below. The results above use the
+   [MovieLens latest-small dataset](https://grouplens.org/datasets/movielens/latest/),
+   obtained from a [public mirror](https://github.com/vinicius-msouza/ml-latest-small).
+
+## Run
+
+Run each stage independently:
+
+```bash
+python 01_load_movies.py --movies dataset/movies.csv
+python 02_aggregate_ratings.py --ratings dataset/ratings.csv
+python 03_publish_popular.py
+python 04_export_json.py --output popular_movies.json
+```
+
+Or run all four stages in order:
+
+```bash
+python run_pipeline.py \
+  --movies dataset/movies.csv \
+  --ratings dataset/ratings.csv \
+  --output popular_movies.json
+```
+
+Use `python run_pipeline.py --help` for the required options. The runner stops
+and reports the stage if a command fails.
+
+**Caution:** running the pipeline replaces the MySQL `movies` and
+`ratings_aggregated` tables, the MongoDB `popular_movies` collection, and the
+specified output file. Back up any existing data in those locations first.
+
 

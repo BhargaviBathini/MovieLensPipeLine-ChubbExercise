@@ -36,6 +36,14 @@ mysql_url = URL.create(
     database=mysql_database,
 )
 
+mongo_settings = {
+    "host": required("MONGODB_HOST"),
+    "port": int(required("MONGODB_PORT")),
+    "username": required("MONGODB_USERNAME"),
+    "password": required("MONGODB_PASSWORD"),
+    "authSource": required("MONGODB_AUTH_SOURCE"),
+}
+
 engine = create_engine(mysql_url)
 
 with engine.connect() as connection:
@@ -72,11 +80,7 @@ documents = popular.to_dict(orient="records")
 expected_ids = set(popular["movieId"].tolist())
 
 client = MongoClient(
-    host=required("MONGODB_HOST"),
-    port=int(required("MONGODB_PORT")),
-    username=required("MONGODB_USERNAME"),
-    password=required("MONGODB_PASSWORD"),
-    authSource=required("MONGODB_AUTH_SOURCE"),
+    **mongo_settings,
     serverSelectionTimeoutMS=5000,
 )
 
